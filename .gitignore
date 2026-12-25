@@ -1,5 +1,6 @@
 # Build artifacts
 build/bin/
+build/windows/installer/tmp/
 *.exe
 *.tmp
 
