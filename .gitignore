@@ -1,0 +1,18 @@
+# Build artifacts
+build/bin/
+*.exe
+*.tmp
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Superpowers scratch
+.superpowers/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

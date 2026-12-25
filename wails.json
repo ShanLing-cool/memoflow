@@ -1,0 +1,21 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "MemoFlow",
+  "outputfilename": "MemoFlow",
+  "frontend:install": "pnpm install",
+  "frontend:build": "pnpm build",
+  "frontend:dev:watcher": "pnpm dev",
+  "frontend:dev:serverUrl": "auto",
+  "wailsjsdir": "./frontend",
+  "author": {
+    "name": "ShanLing-cool"
+  },
+  "info": {
+    "companyName": "MemoFlow",
+    "productName": "轻记 MemoFlow",
+    "productVersion": "1.0.0",
+    "copyright": "Copyright © 2026 MemoFlow",
+    "comments": "轻量级纯本地桌面备忘录与待办状态流转工具"
+  },
+  "nsisType": "single"
+}

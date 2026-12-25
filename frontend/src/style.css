@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #f6f7fb;
+  --sidebar: #ffffff;
+  --card: #ffffff;
+  --content: #f1f3f8;
+  --accent: #e9eefc;
+  --border: #dfe4ef;
+  --card-border: #e6ebf4;
+  --foreground: #182032;
+  --muted-foreground: #647087;
+  --placeholder: #94a0b8;
+  --primary: #3b6ef5;
+  --primary-foreground: #ffffff;
+  --link: #2f5ee0;
+  --success: #16a34a;
+  --warning: #d97706;
+  --error: #dc2626;
+  --chart-1: #3b82f6;
+  --chart-2: #14b8a6;
+  --chart-3: #f59e0b;
+  --chart-4: #8b5cf6;
+  --chart-5: #ec4899;
+  --chart-6: #64748b;
+}
+
+.dark {
+  --background: #0f131c;
+  --sidebar: #151a26;
+  --card: #1a2030;
+  --content: #121724;
+  --accent: #222c44;
+  --border: #2a3347;
+  --card-border: #252e42;
+  --foreground: #e8edf7;
+  --muted-foreground: #96a2ba;
+  --placeholder: #626e86;
+  --primary: #5b8cff;
+  --primary-foreground: #ffffff;
+  --link: #7ca4ff;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --error: #f87171;
+  --chart-1: #60a5fa;
+  --chart-2: #2dd4bf;
+  --chart-3: #fbbf24;
+  --chart-4: #a78bfa;
+  --chart-5: #f472b6;
+  --chart-6: #94a3b8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "Microsoft YaHei UI", "PingFang SC", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}

@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>备忘录与待办流转应用 — UI 原型图预览 v2</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    .tab-btn.active {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .subtab-btn.active {
+      background-color: var(--accent);
+      color: var(--foreground);
+      font-weight: 600;
+    }
+    .chip-active {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .dot-1 { background-color: var(--chart-1); }
+    .dot-2 { background-color: var(--chart-2); }
+    .dot-3 { background-color: var(--chart-3); }
+    .dot-4 { background-color: var(--chart-4); }
+    .dot-5 { background-color: var(--chart-5); }
+    .dot-6 { background-color: var(--chart-6); }
+    .badge-todo { color: var(--chart-1); border-color: var(--chart-1); }
+    .badge-doing { color: var(--warning); border-color: var(--warning); }
+    .badge-waiting { color: var(--chart-4); border-color: var(--chart-4); }
+    .badge-done { color: var(--success); border-color: var(--success); }
+    .badge-danger { color: var(--error); border-color: var(--error); }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto p-4 sm:p-6 space-y-4">
+    <!-- Top Prototype Switcher Bar -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-sm">M</span>
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight">轻记 MemoFlow · UI 原型预览 v2</h1>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+            已补充：记录「归档 / 恢复」与「已归档」视图、带二次确认和撤销的「删除」功能、以及分类管理「可视化图标库选择器」。
+          </p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <div id="toast-box" class="hidden flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">
+            <span id="toast-text">已更新</span>
+            <button id="toast-undo" class="hidden underline cursor-pointer font-semibold">撤销</button>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)]">v2 可交互原型</span>
+        </div>
+      </div>
+
+      <!-- 4 Main Screen Tabs -->
+      <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pt-1 border-t border-[var(--card-border)]" aria-label="原型视图切换">
+        <button class="tab-btn active px-3.5 py-2 rounded-lg border border-[var(--border)] text-xs font-medium transition cursor-pointer" data-view="stream">
+          1. 备忘主视图（含归档/删除）
+        </button>
+        <button class="tab-btn px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium transition cursor-pointer" data-view="board">
+          2. 待办与状态流转
+        </button>
+        <button class="tab-btn px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium transition cursor-pointer" data-view="timeline">
+          3. 时间视图（月 / 周 / 时间轴）
+        </button>
+        <button class="tab-btn px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium transition cursor-pointer" data-view="settings">
+          4. 分类（图标库）与状态自定义
+        </button>
+      </nav>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: MEMOS-STYLE STREAM + CATEGORIES + ARCHIVE/DELETE  -->
+    <!-- ========================================================= -->
+    <section id="view-stream" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left Sidebar -->
+      <aside class="lg:col-span-3 bg-[var(--sidebar)] border border-[var(--border)] rounded-xl p-3.5 space-y-4">
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-[var(--muted-foreground)]">快捷视图</span>
+          </div>
+          <div class="space-y-1 text-xs" id="quick-filters">
+            <button data-cat="all" class="cat-btn w-full flex items-center justify-between px-2.5 py-2 rounded-lg bg-[var(--accent)] font-medium cursor-pointer">
+              <span class="flex items-center gap-2"><span class="icon-slot" data-icon="inbox"></span>全部记录</span>
+              <span class="text-[var(--muted-foreground)]" id="count-all">5</span>
+            </button>
+            <button data-cat="todo-only" class="cat-btn w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-[var(--accent)] cursor-pointer">
+              <span class="flex items-center gap-2"><span class="icon-slot" data-icon="check-circle"></span>未完成待办</span>
+              <span class="text-[var(--muted-foreground)]" id="count-open">3</span>
+            </button>
+            <button data-cat="note-only" class="cat-btn w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-[var(--accent)] cursor-pointer">
+              <span class="flex items-center gap-2"><span class="icon-slot" data-icon="file-text"></span>纯灵感 / 备忘</span>
+              <span class="text-[var(--muted-foreground)]" id="count-notes">1</span>
+            </button>
+            <button data-cat="archived" class="cat-btn w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-[var(--accent)] cursor-pointer">
+              <span class="flex items-center gap-2"><span class="icon-slot" data-icon="archive"></span>已归档</span>
+              <span class="text-[var(--muted-foreground)]" id="count-archived">1</span>
+            </button>
+            <button data-cat="trash" class="cat-btn w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-[var(--accent)] cursor-pointer">
+              <span class="flex items-center gap-2"><span class="icon-slot" data-icon="trash"></span>回收站</span>
+              <span class="text-[var(--muted-foreground)]" id="count-trash">0</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="border-t border-[var(--card-border)] pt-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-[var(--muted-foreground)]">自定义分类</span>
+            <button onclick="switchView('settings')" class="text-xs text-[var(--link)] hover:underline cursor-pointer">+ 新增 / 管理</button>
+          </div>
+          <div class="space-y-1 text-xs" id="sidebar-categories"></div>
+        </div>
+
+        <div class="border-t border-[var(--card-border)] pt-3">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)] mb-2">常用标签</div>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <span class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)]">#上线</span>
+            <span class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)]">#数据库</span>
+            <span class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)]">#周会</span>
+            <span class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)]">#生活</span>
+            <span class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)]">#想法</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center: Quick Capture + Feed -->
+      <main class="lg:col-span-6 space-y-4 min-w-0">
+        <!-- Quick Composer -->
+        <div id="composer-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <textarea id="composer-input" rows="3" placeholder="随手记一条想法或待办… 支持 #标签，勾选下方「设为待办」即可进入状态流转和时间视图" class="w-full bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3 text-sm text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)] resize-none"></textarea>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <select id="composer-cat" class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--foreground)]"></select>
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] cursor-pointer select-none">
+                <input id="composer-is-todo" type="checkbox" checked class="accent-[var(--primary)]" />
+                <span>设为待办</span>
+              </label>
+              <input id="composer-due" type="date" value="2026-12-26" class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-2 py-1.5 text-xs text-[var(--foreground)]" />
+            </div>
+            <button id="composer-submit" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 cursor-pointer">
+              记录 ↵
+            </button>
+          </div>
+        </div>
+
+        <!-- Stream Header -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="font-medium" id="stream-heading">全部记录</span>
+            <span class="text-[var(--muted-foreground)]" id="stream-tip">· 支持单条归档、移入回收站或直接点击状态流转</span>
+          </div>
+          <button id="empty-trash-btn" class="hidden px-2.5 py-1 rounded-md border badge-danger text-xs hover:opacity-80 cursor-pointer">
+            清空回收站
+          </button>
+        </div>
+
+        <!-- Cards -->
+        <div id="stream-list" class="space-y-3"></div>
+      </main>
+
+      <!-- Right Sidebar -->
+      <aside class="lg:col-span-3 space-y-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold">今日概览 · 12月25日</span>
+            <button onclick="switchView('timeline')" class="text-xs text-[var(--link)] hover:underline cursor-pointer">时间视图 →</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-center">
+            <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2.5">
+              <div class="text-lg font-bold tabular-nums" id="stat-doing">1</div>
+              <div class="text-xs text-[var(--muted-foreground)]">进行中</div>
+            </div>
+            <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2.5">
+              <div class="text-lg font-bold tabular-nums" id="stat-todo">2</div>
+              <div class="text-xs text-[var(--muted-foreground)]">待处理 / 等待</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold">记录热力图（近 28 天）</span>
+            <span class="text-xs text-[var(--muted-foreground)]">2026-12</span>
+          </div>
+          <div class="grid grid-cols-7 gap-1.5" id="heatmap-grid"></div>
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)] pt-1">
+            <span>少</span>
+            <div class="flex items-center gap-1">
+              <span class="w-3 h-3 rounded-sm bg-[var(--content)] border border-[var(--card-border)]"></span>
+              <span class="w-3 h-3 rounded-sm bg-[var(--primary)] opacity-30"></span>
+              <span class="w-3 h-3 rounded-sm bg-[var(--primary)] opacity-60"></span>
+              <span class="w-3 h-3 rounded-sm bg-[var(--primary)]"></span>
+            </div>
+            <span>多</span>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2 text-xs">
+          <div class="font-semibold">归档与删除机制</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            • <strong>归档</strong>：已办结或历史备忘可一键归档，不占主列表和看板视野，但随时可查、可恢复。<br />
+            • <strong>删除</strong>：先进入回收站（防误删，支持顶部立即「撤销」），在回收站中可恢复或彻底删除。
+          </p>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: TODO & STATUS TRANSITION BOARD / LIST             -->
+    <!-- ========================================================= -->
+    <section id="view-board" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-semibold">待办状态流转</span>
+          <span class="text-[var(--muted-foreground)]">|</span>
+          <div id="board-cat-filters" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+        <div class="flex items-center gap-1 bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-1 text-xs">
+          <button id="mode-kanban" class="subtab-btn active px-3 py-1 rounded-md cursor-pointer">看板视图</button>
+          <button id="mode-list" class="subtab-btn px-3 py-1 rounded-md cursor-pointer">清单视图</button>
+        </div>
+      </div>
+
+      <div id="kanban-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start"></div>
+
+      <div id="list-container" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-x-auto">
+        <table class="w-full text-left text-xs border-collapse min-w-[700px]">
+          <thead>
+            <tr class="border-b border-[var(--border)] bg-[var(--content)] text-[var(--muted-foreground)]">
+              <th class="p-3 font-medium">事项内容</th>
+              <th class="p-3 font-medium">分类</th>
+              <th class="p-3 font-medium">当前状态</th>
+              <th class="p-3 font-medium">截止时间</th>
+              <th class="p-3 font-medium">操作</th>
+            </tr>
+          </thead>
+          <tbody id="list-tbody" class="divide-y divide-[var(--card-border)]"></tbody>
+        </table>
+      </div>
+
+      <div id="history-panel" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-semibold">状态流转日志预览：<span id="history-title" class="text-[var(--primary)]"></span></div>
+          <span class="text-xs text-[var(--muted-foreground)]">点击任意待办卡片的「日志」可切换查看</span>
+        </div>
+        <div id="history-items" class="flex flex-wrap items-center gap-2 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 3: TIME VIEW (MONTH / WEEK / TIMELINE)               -->
+    <!-- ========================================================= -->
+    <section id="view-timeline" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-xs">
+          <span class="font-semibold text-sm">2026年 12月</span>
+          <span class="px-2 py-0.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)]">今天：12月25日 周五</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <div class="flex items-center gap-1 bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-1">
+            <button data-tmode="week" class="tmode-btn subtab-btn active px-3 py-1 rounded-md cursor-pointer">周计划</button>
+            <button data-tmode="month" class="tmode-btn subtab-btn px-3 py-1 rounded-md cursor-pointer">月历</button>
+            <button data-tmode="axis" class="tmode-btn subtab-btn px-3 py-1 rounded-md cursor-pointer">时间轴</button>
+          </div>
+          <select id="time-basis" class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-2.5 py-1.5 text-xs">
+            <option value="due">按截止 / 计划日期</option>
+            <option value="created">按记录创建时间</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="tview-week" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3"></div>
+
+      <div id="tview-month" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 overflow-x-auto">
+        <div class="grid grid-cols-7 gap-2 text-center text-xs font-medium text-[var(--muted-foreground)] min-w-[600px]">
+          <div>周一</div><div>周二</div><div>周三</div><div>周四</div><div>周五</div><div>周六</div><div>周日</div>
+        </div>
+        <div id="month-grid" class="grid grid-cols-7 gap-2 min-w-[600px]"></div>
+      </div>
+
+      <div id="tview-axis" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-5">
+        <div id="axis-list" class="relative border-l-2 border-[var(--border)] pl-5 space-y-5"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 4: CUSTOM CATEGORIES (WITH ICON LIBRARY) & STATUSES  -->
+    <!-- ========================================================= -->
+    <section id="view-settings" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Custom Categories + Icon Picker -->
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div>
+          <h2 class="text-sm font-semibold">自定义分类管理（内置图标库）</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">直接从分类图标库点选图标和色标，新增后会实时同步到主视图和看板</p>
+        </div>
+
+        <div id="settings-cat-list" class="space-y-2"></div>
+
+        <!-- Add Category Panel with Interactive Icon Library -->
+        <div class="border-t border-[var(--card-border)] pt-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold">新建分类</span>
+            <span class="text-xs text-[var(--muted-foreground)]">实时预览：</span>
+          </div>
+
+          <!-- Live Preview + Name + Default Todo + Submit -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="new-cat-preview" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--primary)] text-xs font-medium shrink-0">
+              <span class="w-2.5 h-2.5 rounded-full dot-1" id="preview-dot"></span>
+              <span id="preview-icon"></span>
+              <span id="preview-name">新分类</span>
+            </div>
+            <input id="new-cat-name" placeholder="输入分类名称，如：客户跟进、Bug 排查" class="flex-1 min-w-[160px] bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-[var(--primary)]" />
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-xs cursor-pointer select-none">
+              <input id="new-cat-default-todo" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>默认待办</span>
+            </label>
+            <button id="add-cat-btn" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 cursor-pointer">
+              添加分类
+            </button>
+          </div>
+
+          <!-- Color Swatches -->
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="text-[var(--muted-foreground)]">选择色标：</span>
+            <div id="color-picker" class="flex items-center gap-2"></div>
+          </div>
+
+          <!-- Categorized Icon Library -->
+          <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div id="icon-group-tabs" class="flex flex-wrap items-center gap-1 text-xs"></div>
+              <input id="icon-search" placeholder="搜图标，如 代码 / 会议 / 日历" class="w-44 bg-[var(--card)] border border-[var(--card-border)] rounded-md px-2.5 py-1 text-xs focus:outline-none focus:border-[var(--primary)]" />
+            </div>
+            <div id="icon-grid" class="grid grid-cols-6 sm:grid-cols-8 gap-1.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Custom Status Workflow -->
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div>
+          <h2 class="text-sm font-semibold">自定义状态流转节点</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">支持调整顺序、增删中间态（如“待测试 / 等回复”），并指定终态</p>
+        </div>
+
+        <div id="settings-status-list" class="space-y-2"></div>
+
+        <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3 space-y-1.5 text-xs">
+          <div class="font-medium">流转规则说明</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            • 支持任意向前推进或回退，适合零碎事务快速操作。<br />
+            • 进入「终态」自动记录完成时间，也可进一步「归档」收纳。<br />
+            • 正式项目中将接入完整 <strong>Lucide</strong> 矢量图标库（上百个常用中文检索图标）。
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ---------- Crisp Inline SVG Icon Library (Lucide-style) ----------
+    const ICON_LIB = [
+      // 工作研发
+      { id: 'code', name: '代码 开发 研发', group: '工作', svg: '<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>' },
+      { id: 'terminal', name: '终端 命令 运维', group: '工作', svg: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>' },
+      { id: 'database', name: '数据库 存储 SQL', group: '工作', svg: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>' },
+      { id: 'bug', name: '缺陷 Bug 排查', group: '工作', svg: '<path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/>' },
+      { id: 'rocket', name: '上线 发布 火箭', group: '工作', svg: '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>' },
+      { id: 'briefcase', name: '办公 项目 工作', group: '工作', svg: '<rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>' },
+      { id: 'users', name: '会议 团队 沟通 客户', group: '工作', svg: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
+      { id: 'server', name: '服务器 部署 运维', group: '工作', svg: '<rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>' },
+      // 规划与笔记
+      { id: 'lightbulb', name: '灵感 想法 创意', group: '笔记', svg: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>' },
+      { id: 'book', name: '学习 阅读 知识', group: '笔记', svg: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>' },
+      { id: 'file-text', name: '文档 笔记 备忘', group: '笔记', svg: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/>' },
+      { id: 'bookmark', name: '收藏 书签 标记', group: '笔记', svg: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>' },
+      { id: 'calendar', name: '日历 排期 计划', group: '笔记', svg: '<rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>' },
+      { id: 'flag', name: '重点 优先级 里程碑', group: '笔记', svg: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>' },
+      { id: 'bell', name: '提醒 通知 告警', group: '笔记', svg: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>' },
+      { id: 'tag', name: '标签 分类', group: '笔记', svg: '<path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/>' },
+      // 生活日常
+      { id: 'cart', name: '购物 买菜 生活 杂事', group: '生活', svg: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>' },
+      { id: 'home', name: '家庭 居家 生活', group: '生活', svg: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>' },
+      { id: 'wallet', name: '财务 报销 账单', group: '生活', svg: '<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>' },
+      { id: 'heart', name: '健康 运动 兴趣', group: '生活', svg: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>' },
+      { id: 'coffee', name: '休闲 咖啡 约会', group: '生活', svg: '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/>' },
+      { id: 'plane', name: '出差 旅行 行程', group: '生活', svg: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>' },
+      { id: 'phone', name: '电话 联系 跟进', group: '生活', svg: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>' },
+      { id: 'star', name: '星标 重要 目标', group: '生活', svg: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>' }
+    ];
+
+    const UI_ICONS = {
+      inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+      'check-circle': '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+      'file-text': '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/>',
+      archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+      restore: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+      trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'
+    };
+
+    function renderIcon(id, size = 14) {
+      const found = ICON_LIB.find(i => i.id === id);
+      const body = found ? found.svg : (UI_ICONS[id] || ICON_LIB[0].svg);
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="inline-block shrink-0">${body}</svg>`;
+    }
+
+    // ---------- Prototype In-Memory State ----------
+    const COLORS = [
+      { id: 'dot-1', label: '蓝色' },
+      { id: 'dot-2', label: '青绿' },
+      { id: 'dot-3', label: '橙黄' },
+      { id: 'dot-4', label: '紫色' },
+      { id: 'dot-5', label: '玫红' },
+      { id: 'dot-6', label: '青灰' }
+    ];
+
+    const categories = [
+      { id: 'work', name: '工作研发', icon: 'code', dot: 'dot-1', defaultTodo: true },
+      { id: 'release', name: '上线跟进', icon: 'rocket', dot: 'dot-3', defaultTodo: true },
+      { id: 'life', name: '生活杂事', icon: 'cart', dot: 'dot-2', defaultTodo: true },
+      { id: 'idea', name: '学习灵感', icon: 'lightbulb', dot: 'dot-4', defaultTodo: false }
+    ];
+
+    const statuses = [
+      { id: 'todo', label: '待处理', badge: 'badge-todo', terminal: false },
+      { id: 'doing', label: '进行中', badge: 'badge-doing', terminal: false },
+      { id: 'waiting', label: '等待确认', badge: 'badge-waiting', terminal: false },
+      { id: 'done', label: '已完成', badge: 'badge-done', terminal: true }
+    ];
+
+    let items = [
+      {
+        id: 1,
+        content: '核对 PolarDB 迁移脚本 V048 字段命名，确认没有 is_ 前缀并跑一遍数据字典校验',
+        categoryId: 'work',
+        isTodo: true,
+        status: 'doing',
+        dueDate: '2026-12-25',
+        createdAt: '2026-12-25 09:30',
+        tags: ['#数据库', '#上线'],
+        archived: false,
+        deleted: false,
+        subtasks: [
+          { text: '扫描数据字典确认已有字段', done: true },
+          { text: '执行 java -jar Ci.jar 校验通过', done: false }
+        ],
+        history: [
+          { at: '12-25 09:30', from: '新建', to: '待处理' },
+          { at: '12-25 10:15', from: '待处理', to: '进行中' }
+        ]
+      },
+      {
+        id: 2,
+        content: '确认 QA 环境定时任务调度时间，和运维对齐 XXL-JOB 回调域名白名单',
+        categoryId: 'release',
+        isTodo: true,
+        status: 'waiting',
+        dueDate: '2026-12-26',
+        createdAt: '2026-12-24 17:40',
+        tags: ['#上线', '#周会'],
+        archived: false,
+        deleted: false,
+        subtasks: [
+          { text: '提 MR 合并 data_job 脚本', done: true },
+          { text: '等运维确认 QA2 白名单生效', done: false }
+        ],
+        history: [
+          { at: '12-24 17:40', from: '新建', to: '待处理' },
+          { at: '12-24 18:10', from: '待处理', to: '进行中' },
+          { at: '12-25 11:05', from: '进行中', to: '等待确认' }
+        ]
+      },
+      {
+        id: 3,
+        content: '下班顺路去驿站取快递，顺便买一盒牛奶和电池',
+        categoryId: 'life',
+        isTodo: true,
+        status: 'todo',
+        dueDate: '2026-12-25',
+        createdAt: '2026-12-25 11:20',
+        tags: ['#生活'],
+        archived: false,
+        deleted: false,
+        subtasks: [],
+        history: [{ at: '12-25 11:20', from: '新建', to: '待处理' }]
+      },
+      {
+        id: 4,
+        content: '整理周五内部技术分享提纲：对比 Blinko 与 Memos 的卡片流交互，总结轻量待办工具怎么减少记录阻力',
+        categoryId: 'idea',
+        isTodo: false,
+        status: null,
+        dueDate: '',
+        createdAt: '2026-12-25 13:05',
+        tags: ['#想法', '#周会'],
+        archived: false,
+        deleted: false,
+        subtasks: [],
+        history: []
+      },
+      {
+        id: 5,
+        content: '给 qa-dm-harness 部署 Blinko 与 Memos 服务并确认重启自启策略',
+        categoryId: 'work',
+        isTodo: true,
+        status: 'done',
+        dueDate: '2026-12-25',
+        createdAt: '2026-12-25 11:15',
+        tags: ['#上线'],
+        archived: false,
+        deleted: false,
+        subtasks: [
+          { text: 'Blinko 1111 端口验证', done: true },
+          { text: 'Memos 5230 端口验证', done: true }
+        ],
+        history: [
+          { at: '12-25 11:15', from: '新建', to: '待处理' },
+          { at: '12-25 11:20', from: '待处理', to: '进行中' },
+          { at: '12-25 13:12', from: '进行中', to: '已完成' }
+        ]
+      },
+      {
+        id: 6,
+        content: '上周四接口压测数据总结（已整理入库，留作归档备查）',
+        categoryId: 'work',
+        isTodo: true,
+        status: 'done',
+        dueDate: '2026-12-18',
+        createdAt: '2026-12-18 16:00',
+        tags: ['#数据库'],
+        archived: true,
+        deleted: false,
+        subtasks: [],
+        history: [
+          { at: '12-18 16:00', from: '新建', to: '已完成' },
+          { at: '12-19 09:00', from: '已完成', to: '已归档' }
+        ]
+      }
+    ];
+
+    let activeView = 'stream';
+    let activeStreamCat = 'all';
+    let activeBoardCat = 'all';
+    let boardMode = 'kanban';
+    let timeMode = 'week';
+    let selectedHistoryId = 1;
+    let confirmDeleteId = null;
+    let lastUndoFn = null;
+
+    // Icon picker state
+    let selectedIconId = 'users';
+    let selectedDotId = 'dot-1';
+    let selectedIconGroup = '全部';
+
+    function showToast(msg, undoFn = null) {
+      const box = document.getElementById('toast-box');
+      const txt = document.getElementById('toast-text');
+      const undoBtn = document.getElementById('toast-undo');
+      txt.textContent = msg;
+      lastUndoFn = undoFn;
+      undoBtn.classList.toggle('hidden', !undoFn);
+      box.classList.remove('hidden');
+      clearTimeout(box._t);
+      box._t = setTimeout(() => {
+        box.classList.add('hidden');
+        lastUndoFn = null;
+      }, undoFn ? 4500 : 2000);
+    }
+
+    document.getElementById('toast-undo').addEventListener('click', () => {
+      if (lastUndoFn) {
+        lastUndoFn();
+        lastUndoFn = null;
+        document.getElementById('toast-box').classList.add('hidden');
+      }
+    });
+
+    function getCat(id) { return categories.find(c => c.id === id) || categories[0]; }
+    function getStatus(id) { return statuses.find(s => s.id === id) || statuses[0]; }
+    function nextStatusId(curId) {
+      const idx = statuses.findIndex(s => s.id === curId);
+      return statuses[(idx + 1) % statuses.length].id;
+    }
+
+    function activeItems() { return items.filter(i => !i.archived && !i.deleted); }
+
+    function advanceStatus(itemId, targetStatusId) {
+      const item = items.find(i => i.id === itemId);
+      if (!item || !item.isTodo) return;
+      const prev = getStatus(item.status).label;
+      const nextId = targetStatusId || nextStatusId(item.status);
+      const next = getStatus(nextId).label;
+      item.status = nextId;
+      const now = new Date();
+      const stamp = `12-25 ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      item.history.push({ at: stamp, from: prev, to: next });
+      selectedHistoryId = item.id;
+      showToast(`状态已流转：${prev} → ${next}`);
+      renderAll();
+    }
+
+    function toggleArchive(itemId) {
+      const item = items.find(i => i.id === itemId);
+      if (!item) return;
+      const prev = item.archived;
+      item.archived = !prev;
+      confirmDeleteId = null;
+      showToast(item.archived ? '已移入归档' : '已从归档恢复', () => {
+        item.archived = prev;
+        renderAll();
+      });
+      renderAll();
+    }
+
+    function requestDelete(itemId) {
+      confirmDeleteId = (confirmDeleteId === itemId) ? null : itemId;
+      renderAll();
+    }
+
+    function softDelete(itemId) {
+      const item = items.find(i => i.id === itemId);
+      if (!item) return;
+      item.deleted = true;
+      confirmDeleteId = null;
+      showToast('已移入回收站', () => {
+        item.deleted = false;
+        renderAll();
+      });
+      renderAll();
+    }
+
+    function restoreFromTrash(itemId) {
+      const item = items.find(i => i.id === itemId);
+      if (!item) return;
+      item.deleted = false;
+      showToast('已恢复到列表');
+      renderAll();
+    }
+
+    function hardDelete(itemId) {
+      items = items.filter(i => i.id !== itemId);
+      confirmDeleteId = null;
+      showToast('已永久删除');
+      renderAll();
+    }
+
+    function convertToTodo(itemId) {
+      const item = items.find(i => i.id === itemId);
+      if (!item) return;
+      item.isTodo = true;
+      item.status = 'todo';
+      item.dueDate = '2026-12-26';
+      item.history.push({ at: '刚刚', from: '纯备忘', to: '待处理' });
+      showToast('已转为待办事项');
+      renderAll();
+    }
+
+    function toggleSubtask(itemId, idx) {
+      const item = items.find(i => i.id === itemId);
+      if (!item || !item.subtasks[idx]) return;
+      item.subtasks[idx].done = !item.subtasks[idx].done;
+      renderAll();
+    }
+
+    function switchView(view) {
+      activeView = view;
+      confirmDeleteId = null;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.view === view;
+        btn.classList.toggle('active', isActive);
+        if (!isActive) btn.classList.add('bg-[var(--content)]');
+        else btn.classList.remove('bg-[var(--content)]');
+      });
+      ['stream', 'board', 'timeline', 'settings'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+      });
+      renderAll();
+    }
+
+    // ---------- View 1: Stream ----------
+    function renderStream() {
+      const live = activeItems();
+      const archivedList = items.filter(i => i.archived && !i.deleted);
+      const trashList = items.filter(i => i.deleted);
+
+      document.getElementById('count-all').textContent = live.length;
+      document.getElementById('count-open').textContent = live.filter(i => i.isTodo && i.status !== 'done').length;
+      document.getElementById('count-notes').textContent = live.filter(i => !i.isTodo).length;
+      document.getElementById('count-archived').textContent = archivedList.length;
+      document.getElementById('count-trash').textContent = trashList.length;
+
+      document.getElementById('stat-doing').textContent = live.filter(i => i.isTodo && i.status === 'doing').length;
+      document.getElementById('stat-todo').textContent = live.filter(i => i.isTodo && (i.status === 'todo' || i.status === 'waiting')).length;
+
+      // Hide composer on Archive / Trash views
+      document.getElementById('composer-card').classList.toggle('hidden', activeStreamCat === 'archived' || activeStreamCat === 'trash');
+      document.getElementById('empty-trash-btn').classList.toggle('hidden', !(activeStreamCat === 'trash' && trashList.length > 0));
+
+      // Sidebar categories
+      document.getElementById('sidebar-categories').innerHTML = categories.map(c => {
+        const cnt = live.filter(i => i.categoryId === c.id).length;
+        const active = activeStreamCat === c.id ? 'bg-[var(--accent)] font-medium' : 'hover:bg-[var(--accent)]';
+        return `<button onclick="setStreamCat('${c.id}')" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg ${active} cursor-pointer">
+          <span class="flex items-center gap-2 min-w-0 truncate">
+            <span class="w-2 h-2 rounded-full ${c.dot} shrink-0"></span>
+            ${renderIcon(c.icon, 14)}
+            <span class="truncate">${c.name}</span>
+          </span>
+          <span class="text-[var(--muted-foreground)]">${cnt}</span>
+        </button>`;
+      }).join('');
+
+      document.querySelectorAll('#quick-filters .cat-btn').forEach(btn => {
+        const isAct = btn.dataset.cat === activeStreamCat;
+        btn.classList.toggle('bg-[var(--accent)]', isAct);
+        btn.classList.toggle('font-medium', isAct);
+      });
+
+      const compCat = document.getElementById('composer-cat');
+      const curVal = compCat.value || categories[0].id;
+      compCat.innerHTML = categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      compCat.value = categories.some(c => c.id === curVal) ? curVal : categories[0].id;
+
+      let list = live;
+      let heading = '全部记录';
+      let tip = '· 支持单条归档、删除或点击状态胶囊流转';
+      if (activeStreamCat === 'todo-only') {
+        list = live.filter(i => i.isTodo && i.status !== 'done');
+        heading = '未完成待办';
+      } else if (activeStreamCat === 'note-only') {
+        list = live.filter(i => !i.isTodo);
+        heading = '纯灵感 / 备忘';
+      } else if (activeStreamCat === 'archived') {
+        list = archivedList;
+        heading = '已归档记录';
+        tip = '· 归档内容不出现在主列表和看板中，可随时恢复';
+      } else if (activeStreamCat === 'trash') {
+        list = trashList;
+        heading = '回收站';
+        tip = '· 删除后的记录暂存此处，支持恢复或彻底清除';
+      } else if (activeStreamCat !== 'all') {
+        list = live.filter(i => i.categoryId === activeStreamCat);
+        heading = getCat(activeStreamCat).name;
+      }
+      document.getElementById('stream-heading').textContent = `${heading}（${list.length}）`;
+      document.getElementById('stream-tip').textContent = tip;
+
+      const container = document.getElementById('stream-list');
+      if (!list.length) {
+        container.innerHTML = `<div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-8 text-center text-xs text-[var(--muted-foreground)]">当前视图暂无记录。</div>`;
+      } else {
+        container.innerHTML = list.map(item => {
+          const cat = getCat(item.categoryId);
+          const st = item.isTodo ? getStatus(item.status) : null;
+          const isConfirming = confirmDeleteId === item.id;
+
+          const subtasksHtml = item.subtasks.length ? `
+            <div class="mt-2.5 space-y-1.5 pl-1">
+              ${item.subtasks.map((s, idx) => `
+                <label class="flex items-center gap-2 text-xs cursor-pointer ${s.done ? 'line-through text-[var(--muted-foreground)]' : ''}">
+                  <input type="checkbox" ${s.done ? 'checked' : ''} onchange="toggleSubtask(${item.id}, ${idx})" class="accent-[var(--primary)]" />
+                  <span>${s.text}</span>
+                </label>
+              `).join('')}
+            </div>` : '';
+
+          let actionHtml = '';
+          if (item.deleted) {
+            actionHtml = `
+              <div class="flex items-center gap-2">
+                <button onclick="restoreFromTrash(${item.id})" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] cursor-pointer">${renderIcon('restore', 12)} 恢复</button>
+                <button onclick="hardDelete(${item.id})" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border badge-danger hover:opacity-80 cursor-pointer">${renderIcon('trash', 12)} 彻底删除</button>
+              </div>`;
+          } else if (isConfirming) {
+            actionHtml = `
+              <div class="flex items-center gap-1.5">
+                <span class="text-[var(--error)]">移入回收站？</span>
+                <button onclick="softDelete(${item.id})" class="px-2 py-0.5 rounded bg-[var(--error)] text-[var(--primary-foreground)] cursor-pointer">确认</button>
+                <button onclick="requestDelete(${item.id})" class="px-2 py-0.5 rounded bg-[var(--content)] border border-[var(--card-border)] cursor-pointer">取消</button>
+              </div>`;
+          } else {
+            actionHtml = `
+              <div class="flex items-center gap-2">
+                ${item.history.length ? `<button onclick="openHistory(${item.id})" class="hover:underline cursor-pointer">流转 ${item.history.length} 次</button>` : ''}
+                <button onclick="toggleArchive(${item.id})" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-[var(--content)] border border-transparent hover:border-[var(--card-border)] cursor-pointer" title="${item.archived ? '取消归档' : '归档'}">
+                  ${renderIcon(item.archived ? 'restore' : 'archive', 12)} ${item.archived ? '取消归档' : '归档'}
+                </button>
+                <button onclick="requestDelete(${item.id})" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-[var(--content)] border border-transparent hover:border-[var(--error)] hover:text-[var(--error)] cursor-pointer" title="删除">
+                  ${renderIcon('trash', 12)} 删除
+                </button>
+              </div>`;
+          }
+
+          const statusHtml = item.deleted
+            ? `<span class="px-2 py-0.5 rounded-full border border-[var(--card-border)] text-xs text-[var(--muted-foreground)]">回收站</span>`
+            : item.isTodo
+              ? `<button onclick="advanceStatus(${item.id})" title="点击流转到下一状态" class="px-2.5 py-0.5 rounded-full border text-xs font-medium cursor-pointer hover:opacity-80 ${st.badge}">
+                   ${st.label} ↻
+                 </button>`
+              : `<button onclick="convertToTodo(${item.id})" class="px-2 py-0.5 rounded-full border border-[var(--card-border)] text-xs text-[var(--muted-foreground)] hover:border-[var(--primary)] cursor-pointer">
+                   + 转为待办
+                 </button>`;
+
+          return `<article class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5 hover:border-[var(--primary)] transition">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--content)] border border-[var(--card-border)]">
+                  <span class="w-2 h-2 rounded-full ${cat.dot}"></span>
+                  ${renderIcon(cat.icon, 12)}
+                  <span>${cat.name}</span>
+                </span>
+                <span class="text-[var(--muted-foreground)]">${item.createdAt}</span>
+                ${item.dueDate ? `<span class="px-2 py-0.5 rounded-md bg-[var(--content)] text-[var(--muted-foreground)]">截止 ${item.dueDate.slice(5)}</span>` : ''}
+                ${item.archived ? `<span class="px-2 py-0.5 rounded-md bg-[var(--accent)] text-[var(--muted-foreground)]">已归档</span>` : ''}
+              </div>
+              ${statusHtml}
+            </div>
+            <p class="text-sm leading-relaxed ${item.status === 'done' ? 'line-through text-[var(--muted-foreground)]' : ''}">${item.content}</p>
+            ${subtasksHtml}
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--card-border)] text-xs text-[var(--muted-foreground)]">
+              <div class="flex flex-wrap gap-1.5">
+                ${item.tags.map(t => `<span class="text-[var(--link)]">${t}</span>`).join('')}
+              </div>
+              ${actionHtml}
+            </div>
+          </article>`;
+        }).join('');
+      }
+
+      const levels = [0,1,2,0,3,2,1, 0,2,1,3,2,0,1, 1,2,3,1,2,2,0, 1,0,2,3,2,3,3];
+      document.getElementById('heatmap-grid').innerHTML = levels.map((lv, idx) => {
+        const cls = lv === 0
+          ? 'bg-[var(--content)] border border-[var(--card-border)]'
+          : lv === 1 ? 'bg-[var(--primary)] opacity-30'
+          : lv === 2 ? 'bg-[var(--primary)] opacity-65'
+          : 'bg-[var(--primary)]';
+        return `<div title="12月${idx+1}日" class="aspect-square rounded-sm ${cls}"></div>`;
+      }).join('');
+    }
+
+    function setStreamCat(cat) { activeStreamCat = cat; confirmDeleteId = null; renderStream(); }
+    function openHistory(itemId) { selectedHistoryId = itemId; switchView('board'); }
+
+    // ---------- View 2: Board ----------
+    function renderBoard() {
+      const filterBox = document.getElementById('board-cat-filters');
+      const allBtn = `<button onclick="setBoardCat('all')" class="px-2.5 py-1 rounded-full border text-xs cursor-pointer ${activeBoardCat === 'all' ? 'chip-active' : 'border-[var(--card-border)] bg-[var(--content)]'}">全部分类</button>`;
+      const catBtns = categories.map(c => `<button onclick="setBoardCat('${c.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs cursor-pointer ${activeBoardCat === c.id ? 'chip-active' : 'border-[var(--card-border)] bg-[var(--content)]'}">${renderIcon(c.icon, 12)} ${c.name}</button>`).join('');
+      filterBox.innerHTML = allBtn + catBtns;
+
+      const todos = activeItems().filter(i => i.isTodo && (activeBoardCat === 'all' || i.categoryId === activeBoardCat));
+      document.getElementById('kanban-container').classList.toggle('hidden', boardMode !== 'kanban');
+      document.getElementById('list-container').classList.toggle('hidden', boardMode !== 'list');
+
+      document.getElementById('kanban-container').innerHTML = statuses.map(st => {
+        const colItems = todos.filter(t => t.status === st.id);
+        return `<div class="bg-[var(--sidebar)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-semibold flex items-center gap-1.5"><span class="px-2 py-0.5 rounded-full border ${st.badge}">${st.label}</span></span>
+            <span class="px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--card-border)] text-xs text-[var(--muted-foreground)]">${colItems.length}</span>
+          </div>
+          <div class="space-y-2.5">
+            ${colItems.length ? colItems.map(item => {
+              const cat = getCat(item.categoryId);
+              const nextSt = getStatus(nextStatusId(item.status));
+              return `<div class="bg-[var(--card)] border border-[var(--card-border)] rounded-lg p-3 space-y-2">
+                <div class="flex items-center justify-between gap-1 text-xs">
+                  <span class="inline-flex items-center gap-1 text-[var(--muted-foreground)]"><span class="w-2 h-2 rounded-full ${cat.dot}"></span>${renderIcon(cat.icon, 12)} ${cat.name}</span>
+                  ${item.dueDate ? `<span class="text-[var(--muted-foreground)]">${item.dueDate.slice(5)}</span>` : ''}
+                </div>
+                <p class="text-xs leading-relaxed font-medium">${item.content}</p>
+                <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--card-border)] text-xs">
+                  <div class="flex items-center gap-2 text-[var(--muted-foreground)]">
+                    <button onclick="selectHistory(${item.id})" class="hover:text-[var(--foreground)] cursor-pointer">日志(${item.history.length})</button>
+                    <button onclick="toggleArchive(${item.id})" title="归档" class="hover:text-[var(--foreground)] cursor-pointer">${renderIcon('archive', 12)}</button>
+                    <button onclick="softDelete(${item.id})" title="移入回收站" class="hover:text-[var(--error)] cursor-pointer">${renderIcon('trash', 12)}</button>
+                  </div>
+                  <button onclick="advanceStatus(${item.id})" class="px-2 py-0.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] cursor-pointer">
+                    → ${nextSt.label}
+                  </button>
+                </div>
+              </div>`;
+            }).join('') : `<div class="border border-dashed border-[var(--card-border)] rounded-lg p-4 text-center text-xs text-[var(--muted-foreground)]">暂无任务</div>`}
+          </div>
+        </div>`;
+      }).join('');
+
+      document.getElementById('list-tbody').innerHTML = todos.map(item => {
+        const cat = getCat(item.categoryId);
+        const st = getStatus(item.status);
+        const nextSt = getStatus(nextStatusId(item.status));
+        return `<tr class="hover:bg-[var(--content)]">
+          <td class="p-3 font-medium max-w-md">${item.content}</td>
+          <td class="p-3 whitespace-nowrap"><span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full ${cat.dot}"></span>${renderIcon(cat.icon, 12)} ${cat.name}</span></td>
+          <td class="p-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full border ${st.badge}">${st.label}</span></td>
+          <td class="p-3 whitespace-nowrap text-[var(--muted-foreground)]">${item.dueDate || '未排期'}</td>
+          <td class="p-3 whitespace-nowrap space-x-2">
+            <button onclick="advanceStatus(${item.id})" class="px-2 py-1 rounded-md bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] cursor-pointer">→ ${nextSt.label}</button>
+            <button onclick="toggleArchive(${item.id})" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">归档</button>
+            <button onclick="softDelete(${item.id})" class="text-[var(--error)] hover:underline cursor-pointer">删除</button>
+          </td>
+        </tr>`;
+      }).join('');
+
+      const hItem = activeItems().find(i => i.id === selectedHistoryId) || todos[0];
+      if (hItem) {
+        document.getElementById('history-title').textContent = hItem.content.slice(0, 32) + (hItem.content.length > 32 ? '…' : '');
+        document.getElementById('history-items').innerHTML = hItem.history.map((h, i) => `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--card-border)]">
+            <span class="text-[var(--muted-foreground)]">${h.at}</span>
+            <span>${h.from} → <strong>${h.to}</strong></span>
+          </span>
+          ${i < hItem.history.length - 1 ? '<span class="text-[var(--muted-foreground)]">⟶</span>' : ''}
+        `).join('');
+      }
+    }
+
+    function setBoardCat(cat) { activeBoardCat = cat; renderBoard(); }
+    function selectHistory(id) { selectedHistoryId = id; renderBoard(); }
+
+    // ---------- View 3: Timeline ----------
+    function renderTimeline() {
+      const basis = document.getElementById('time-basis').value;
+      const live = activeItems();
+      ['week', 'month', 'axis'].forEach(m => {
+        document.getElementById(`tview-${m}`).classList.toggle('hidden', m !== timeMode);
+      });
+
+      const getDateKey = (item) => (basis === 'due' ? (item.dueDate || item.createdAt.slice(0, 10)) : item.createdAt.slice(0, 10));
+
+      const weekDays = [
+        { date: '2026-12-21', label: '周一', day: '21' },
+        { date: '2026-12-22', label: '周二', day: '22' },
+        { date: '2026-12-23', label: '周三', day: '23' },
+        { date: '2026-12-24', label: '周四', day: '24' },
+        { date: '2026-12-25', label: '周五 · 今天', day: '25', today: true },
+        { date: '2026-12-26', label: '周六', day: '26' },
+        { date: '2026-12-27', label: '周日', day: '27' }
+      ];
+      document.getElementById('tview-week').innerHTML = weekDays.map(d => {
+        const dayItems = live.filter(i => getDateKey(i) === d.date);
+        return `<div class="bg-[var(--card)] border ${d.today ? 'border-[var(--primary)]' : 'border-[var(--border)]'} rounded-xl p-3 space-y-2.5 min-h-[210px]">
+          <div class="flex items-center justify-between pb-2 border-b border-[var(--card-border)] text-xs">
+            <span class="${d.today ? 'text-[var(--primary)] font-semibold' : 'text-[var(--muted-foreground)]'}">${d.label}</span>
+            <span class="font-bold tabular-nums">${d.day}</span>
+          </div>
+          <div class="space-y-2">
+            ${dayItems.length ? dayItems.map(item => {
+              const cat = getCat(item.categoryId);
+              const st = item.isTodo ? getStatus(item.status) : null;
+              return `<div class="p-2 rounded-lg bg-[var(--content)] border border-[var(--card-border)] space-y-1 text-xs">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full ${cat.dot}"></span>${renderIcon(cat.icon, 12)}</span>
+                  ${st ? `<button onclick="advanceStatus(${item.id})" class="px-1.5 py-0.5 rounded border text-xs cursor-pointer ${st.badge}">${st.label}</button>` : '<span class="text-[var(--muted-foreground)]">备忘</span>'}
+                </div>
+                <div class="leading-snug ${item.status === 'done' ? 'line-through text-[var(--muted-foreground)]' : ''}">${item.content.slice(0, 28)}${item.content.length > 28 ? '…' : ''}</div>
+              </div>`;
+            }).join('') : `<div class="text-xs text-[var(--muted-foreground)] pt-4 text-center opacity-70">无安排</div>`}
+          </div>
+        </div>`;
+      }).join('');
+
+      let cells = `<div class="min-h-[76px] rounded-lg bg-[var(--content)] opacity-30"></div>`;
+      for (let day = 1; day <= 31; day++) {
+        const key = `2026-12-${String(day).padStart(2, '0')}`;
+        const dayItems = live.filter(i => getDateKey(i) === key);
+        const isToday = day === 25;
+        cells += `<div class="min-h-[82px] rounded-lg p-2 border ${isToday ? 'border-[var(--primary)] bg-[var(--accent)]' : 'border-[var(--card-border)] bg-[var(--content)]'} space-y-1">
+          <div class="text-xs font-semibold ${isToday ? 'text-[var(--primary)]' : 'text-[var(--muted-foreground)]'}">${day}${isToday ? ' · 今' : ''}</div>
+          ${dayItems.slice(0, 2).map(it => {
+            const cat = getCat(it.categoryId);
+            return `<div class="truncate text-xs px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)] flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full ${cat.dot} shrink-0"></span>
+              <span class="truncate">${it.content}</span>
+            </div>`;
+          }).join('')}
+          ${dayItems.length > 2 ? `<div class="text-xs text-[var(--muted-foreground)]">+${dayItems.length - 2} 条</div>` : ''}
+        </div>`;
+      }
+      document.getElementById('month-grid').innerHTML = cells;
+
+      const grouped = {};
+      live.forEach(i => { const k = getDateKey(i); (grouped[k] = grouped[k] || []).push(i); });
+      const dates = Object.keys(grouped).sort().reverse();
+      document.getElementById('axis-list').innerHTML = dates.map(d => `
+        <div class="relative space-y-2">
+          <span class="absolute -left-[27px] top-1 w-3 h-3 rounded-full bg-[var(--primary)] border-2 border-[var(--card)]"></span>
+          <div class="text-xs font-semibold text-[var(--primary)]">${d} ${d === '2026-12-25' ? '（今天）' : ''}</div>
+          <div class="space-y-2">
+            ${grouped[d].map(item => {
+              const cat = getCat(item.categoryId);
+              const st = item.isTodo ? getStatus(item.status) : null;
+              return `<div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="space-y-1 min-w-0 flex-1">
+                  <div class="flex items-center gap-2 text-[var(--muted-foreground)]">
+                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full ${cat.dot}"></span>${renderIcon(cat.icon, 12)} ${cat.name}</span>
+                    <span>记录于 ${item.createdAt.slice(11)}</span>
+                  </div>
+                  <div class="text-sm text-[var(--foreground)]">${item.content}</div>
+                </div>
+                ${st ? `<button onclick="advanceStatus(${item.id})" class="px-2.5 py-1 rounded-full border cursor-pointer ${st.badge}">${st.label}</button>` : '<span class="px-2 py-0.5 rounded-full border border-[var(--card-border)] text-[var(--muted-foreground)]">纯备忘</span>'}
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ---------- View 4: Settings + Icon Picker ----------
+    function renderIconPicker() {
+      // Live preview
+      document.getElementById('preview-dot').className = `w-2.5 h-2.5 rounded-full ${selectedDotId}`;
+      document.getElementById('preview-icon').innerHTML = renderIcon(selectedIconId, 14);
+      const nameVal = document.getElementById('new-cat-name').value.trim();
+      document.getElementById('preview-name').textContent = nameVal || '新分类';
+
+      // Colors
+      document.getElementById('color-picker').innerHTML = COLORS.map(c => `
+        <button onclick="pickColor('${c.id}')" title="${c.label}" class="w-6 h-6 rounded-full flex items-center justify-center border-2 cursor-pointer ${selectedDotId === c.id ? 'border-[var(--foreground)] scale-110' : 'border-transparent'}">
+          <span class="w-4 h-4 rounded-full ${c.id}"></span>
+        </button>
+      `).join('');
+
+      // Group tabs
+      const groups = ['全部', '工作', '笔记', '生活'];
+      document.getElementById('icon-group-tabs').innerHTML = groups.map(g => `
+        <button onclick="pickIconGroup('${g}')" class="px-2.5 py-1 rounded-md cursor-pointer ${selectedIconGroup === g ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-medium' : 'bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">${g}</button>
+      `).join('');
+
+      // Filtered icon grid
+      const kw = (document.getElementById('icon-search').value || '').trim().toLowerCase();
+      const filtered = ICON_LIB.filter(ic => {
+        const groupOk = selectedIconGroup === '全部' || ic.group === selectedIconGroup;
+        const kwOk = !kw || ic.name.toLowerCase().includes(kw) || ic.id.includes(kw);
+        return groupOk && kwOk;
+      });
+
+      document.getElementById('icon-grid').innerHTML = filtered.length ? filtered.map(ic => `
+        <button onclick="pickIcon('${ic.id}')" title="${ic.name.split(' ')[0]}" class="flex flex-col items-center justify-center gap-1 p-2 rounded-lg border text-xs cursor-pointer transition ${selectedIconId === ic.id ? 'border-[var(--primary)] bg-[var(--accent)] text-[var(--primary)] font-semibold' : 'border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--primary)]'}">
+          ${renderIcon(ic.id, 16)}
+          <span class="text-xs truncate max-w-full">${ic.name.split(' ')[0]}</span>
+        </button>
+      `).join('') : `<div class="col-span-full py-4 text-center text-xs text-[var(--muted-foreground)]">未找到匹配图标</div>`;
+    }
+
+    function pickIcon(id) { selectedIconId = id; renderIconPicker(); }
+    function pickColor(id) { selectedDotId = id; renderIconPicker(); }
+    function pickIconGroup(g) { selectedIconGroup = g; renderIconPicker(); }
+
+    function deleteCategory(id) {
+      if (categories.length <= 1) return showToast('至少保留一个分类');
+      const idx = categories.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      const removed = categories.splice(idx, 1)[0];
+      items.forEach(it => { if (it.categoryId === id) it.categoryId = categories[0].id; });
+      if (activeStreamCat === id) activeStreamCat = 'all';
+      showToast(`已删除分类「${removed.name}」`);
+      renderAll();
+    }
+
+    function renderSettings() {
+      document.getElementById('settings-cat-list').innerHTML = categories.map(c => `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-xs">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full ${c.dot}"></span>
+            ${renderIcon(c.icon, 15)}
+            <span class="font-medium">${c.name}</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-[var(--muted-foreground)]">${c.defaultTodo ? '默认待办' : '默认备忘'}</span>
+            <button onclick="deleteCategory('${c.id}')" class="text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer" title="删除分类">${renderIcon('trash', 13)}</button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('settings-status-list').innerHTML = statuses.map((s, i) => `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-xs">
+          <div class="flex items-center gap-2.5">
+            <span class="text-[var(--muted-foreground)] font-mono">${i + 1}.</span>
+            <span class="px-2 py-0.5 rounded-full border ${s.badge}">${s.label}</span>
+          </div>
+          <span class="text-[var(--muted-foreground)]">${s.terminal ? '终态（归入已完成）' : '活跃状态'}</span>
+        </div>
+      `).join('');
+
+      renderIconPicker();
+    }
+
+    function renderAll() {
+      // Fill static sidebar icons once
+      document.querySelectorAll('.icon-slot').forEach(el => {
+        el.innerHTML = renderIcon(el.dataset.icon, 14);
+      });
+      renderStream();
+      renderBoard();
+      renderTimeline();
+      renderSettings();
+    }
+
+    // ---------- Event Listeners ----------
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+    document.querySelectorAll('#quick-filters .cat-btn').forEach(btn => btn.addEventListener('click', () => setStreamCat(btn.dataset.cat)));
+    document.getElementById('mode-kanban').addEventListener('click', () => {
+      boardMode = 'kanban';
+      document.getElementById('mode-kanban').classList.add('active');
+      document.getElementById('mode-list').classList.remove('active');
+      renderBoard();
+    });
+    document.getElementById('mode-list').addEventListener('click', () => {
+      boardMode = 'list';
+      document.getElementById('mode-list').classList.add('active');
+      document.getElementById('mode-kanban').classList.remove('active');
+      renderBoard();
+    });
+    document.querySelectorAll('.tmode-btn').forEach(btn => btn.addEventListener('click', () => {
+      timeMode = btn.dataset.tmode;
+      document.querySelectorAll('.tmode-btn').forEach(b => b.classList.toggle('active', b === btn));
+      renderTimeline();
+    }));
+    document.getElementById('time-basis').addEventListener('change', renderTimeline);
+    document.getElementById('new-cat-name').addEventListener('input', renderIconPicker);
+    document.getElementById('icon-search').addEventListener('input', renderIconPicker);
+
+    document.getElementById('empty-trash-btn').addEventListener('click', () => {
+      items = items.filter(i => !i.deleted);
+      showToast('已清空回收站');
+      renderAll();
+    });
+
+    document.getElementById('composer-submit').addEventListener('click', () => {
+      const input = document.getElementById('composer-input');
+      const text = input.value.trim();
+      if (!text) return showToast('请先输入内容');
+      const isTodo = document.getElementById('composer-is-todo').checked;
+      const catId = document.getElementById('composer-cat').value;
+      const due = document.getElementById('composer-due').value;
+      const tags = (text.match(/#[^\s#]+/g) || []);
+      items.unshift({
+        id: Date.now(),
+        content: text,
+        categoryId: catId,
+        isTodo,
+        status: isTodo ? 'todo' : null,
+        dueDate: isTodo ? due : '',
+        createdAt: '2026-12-25 刚刚',
+        tags,
+        archived: false,
+        deleted: false,
+        subtasks: [],
+        history: isTodo ? [{ at: '刚刚', from: '新建', to: '待处理' }] : []
+      });
+      input.value = '';
+      showToast(isTodo ? '已记录为待办事项' : '已记录为备忘');
+      renderAll();
+    });
+
+    document.getElementById('add-cat-btn').addEventListener('click', () => {
+      const nameEl = document.getElementById('new-cat-name');
+      const name = nameEl.value.trim();
+      if (!name) return showToast('请输入分类名称');
+      categories.push({
+        id: 'cat_' + Date.now(),
+        name,
+        icon: selectedIconId,
+        dot: selectedDotId,
+        defaultTodo: document.getElementById('new-cat-default-todo').checked
+      });
+      nameEl.value = '';
+      showToast(`已添加分类「${name}」`);
+      renderAll();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
