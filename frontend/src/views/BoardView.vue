@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { Archive, Trash2, Pencil, History, AlertCircle } from 'lucide-vue-next'
 import { useMemoStore } from '@/stores/useMemoStore'
 import IconSvg from '@/components/IconSvg.vue'
-import { colorVar, filterActiveMemos, isMemoOverdue, todayDateString } from '@/utils/memoHelpers'
+import { colorVar, filterActiveMemos, isMemoOverdue } from '@/utils/memoHelpers'
 import type { Memo } from '@/types/memo'
 
 const store = useMemoStore()
@@ -14,7 +14,7 @@ const selectedHistoryId = ref<string>('')
 const draggingMemoId = ref<string | null>(null)
 const dragOverStatusId = ref<string | null>(null)
 
-const todayStr = computed(() => todayDateString())
+const todayStr = computed(() => store.todayStr.value)
 
 const todos = computed(() =>
   filterActiveMemos(store.data.memos).filter(
@@ -182,7 +182,7 @@ async function onDrop(targetStatusId: string, ev: DragEvent) {
                   class="inline-flex items-center gap-0.5 hover:text-[var(--foreground)] cursor-pointer"
                   title="查看状态流转日志"
                 >
-                  <History :size="12" /> {{ item.transitions.length }}
+                  <History :size="12" /> {{ (item.transitions || []).length }}
                 </button>
                 <button
                   @click="store.editingMemo.value = item"
@@ -206,13 +206,26 @@ async function onDrop(targetStatusId: string, ev: DragEvent) {
                   <Trash2 :size="12" />
                 </button>
               </div>
-              <button
-                v-if="store.getNextStatus(item.status_id)"
-                @click="selectedHistoryId = item.memo_id; store.transitionStatus(item.memo_id)"
-                class="px-2 py-0.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] cursor-pointer"
-              >
-                → {{ store.getNextStatus(item.status_id)!.status_label }}
-              </button>
+              <div class="flex items-center gap-1">
+                <select
+                  :value="item.status_id"
+                  title="直选目标状态"
+                  @change="selectedHistoryId = item.memo_id; store.transitionStatus(item.memo_id, ($event.target as HTMLSelectElement).value)"
+                  class="bg-[var(--content)] border border-[var(--card-border)] rounded-md px-1.5 py-0.5 text-xs text-[var(--foreground)] max-w-[84px]"
+                >
+                  <option v-for="opt in store.data.statuses" :key="opt.status_id" :value="opt.status_id">
+                    {{ opt.status_label }}
+                  </option>
+                </select>
+                <button
+                  v-if="store.getNextStatus(item.status_id)"
+                  @click="selectedHistoryId = item.memo_id; store.transitionStatus(item.memo_id)"
+                  class="px-1.5 py-0.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] cursor-pointer shrink-0"
+                  :title="`推进到「${store.getNextStatus(item.status_id)!.status_label}」`"
+                >
+                  →
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -302,12 +315,12 @@ async function onDrop(targetStatusId: string, ev: DragEvent) {
         <span class="text-[var(--muted-foreground)]">点击任意卡片的日志图标可切换查看</span>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs">
-        <template v-for="(log, idx) in selectedHistoryMemo.transitions" :key="idx">
+        <template v-for="(log, idx) in (selectedHistoryMemo.transitions || [])" :key="idx">
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--card-border)]">
             <span class="text-[var(--muted-foreground)] font-mono">{{ log.transition_time.slice(5, 16) }}</span>
             <span>{{ log.from_label }} → <strong>{{ log.to_label }}</strong></span>
           </span>
-          <span v-if="idx < selectedHistoryMemo.transitions.length - 1" class="text-[var(--muted-foreground)]">⟶</span>
+          <span v-if="idx < (selectedHistoryMemo.transitions || []).length - 1" class="text-[var(--muted-foreground)]">⟶</span>
         </template>
       </div>
     </div>

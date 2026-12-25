@@ -44,7 +44,9 @@ export function SoftDeleteMemo(arg1:string):Promise<void>;
 
 export function ToggleSubtask(arg1:string,arg2:string):Promise<model.Memo>;
 
-export function ToggleWindowVisibility():Promise<void>;
+export function ToggleWindowFromHotkey():Promise<void>;
+
+export function ToggleWindowFromTray():Promise<void>;
 
 export function TransitionMemoStatus(arg1:string,arg2:string):Promise<model.Memo>;
 

@@ -36,7 +36,17 @@ var (
 	procGetMessageW      = user32.NewProc("GetMessageW")
 	procPeekMessageW     = user32.NewProc("PeekMessageW")
 	procPostThreadMsgW   = user32.NewProc("PostThreadMessageW")
+	procMessageBoxW      = user32.NewProc("MessageBoxW")
 )
+
+const mbIconError = 0x00000010
+
+// ShowErrorBox displays a native Windows modal error dialog for fatal startup errors.
+func ShowErrorBox(title, message string) {
+	tPtr, _ := windows.UTF16PtrFromString(title)
+	mPtr, _ := windows.UTF16PtrFromString(message)
+	_, _, _ = procMessageBoxW.Call(0, uintptr(unsafe.Pointer(mPtr)), uintptr(unsafe.Pointer(tPtr)), mbIconError)
+}
 
 type winMSG struct {
 	HWnd    uintptr
@@ -241,9 +251,25 @@ func (m *HotkeyManager) Register(spec string) error {
 		return errors.New("快捷键服务已关闭")
 	}
 	resp := make(chan error, 1)
-	m.regCh <- hotkeyReq{mods: mods, vk: vk, resp: resp}
-	_, _, _ = procPostThreadMsgW.Call(uintptr(m.threadID), wmAppRegister, 0, 0)
-	return <-resp
+	select {
+	case m.regCh <- hotkeyReq{mods: mods, vk: vk, resp: resp}:
+	case <-m.doneCh:
+		return errors.New("快捷键服务已停止")
+	}
+	r1, _, callErr := procPostThreadMsgW.Call(uintptr(m.threadID), wmAppRegister, 0, 0)
+	if r1 == 0 {
+		select {
+		case <-m.regCh:
+		default:
+		}
+		return fmt.Errorf("通知快捷键线程失败：%v", callErr)
+	}
+	select {
+	case err := <-resp:
+		return err
+	case <-m.doneCh:
+		return errors.New("快捷键服务已停止")
+	}
 }
 
 func (m *HotkeyManager) Unregister() error {
@@ -253,9 +279,25 @@ func (m *HotkeyManager) Unregister() error {
 		return nil
 	}
 	resp := make(chan error, 1)
-	m.unregCh <- resp
-	_, _, _ = procPostThreadMsgW.Call(uintptr(m.threadID), wmAppUnreg, 0, 0)
-	return <-resp
+	select {
+	case m.unregCh <- resp:
+	case <-m.doneCh:
+		return nil
+	}
+	r1, _, _ := procPostThreadMsgW.Call(uintptr(m.threadID), wmAppUnreg, 0, 0)
+	if r1 == 0 {
+		select {
+		case <-m.unregCh:
+		default:
+		}
+		return nil
+	}
+	select {
+	case err := <-resp:
+		return err
+	case <-m.doneCh:
+		return nil
+	}
 }
 
 func (m *HotkeyManager) Close() {

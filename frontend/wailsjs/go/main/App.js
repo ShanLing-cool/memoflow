@@ -86,8 +86,12 @@ export function ToggleSubtask(arg1, arg2) {
   return window['go']['main']['App']['ToggleSubtask'](arg1, arg2);
 }
 
-export function ToggleWindowVisibility() {
-  return window['go']['main']['App']['ToggleWindowVisibility']();
+export function ToggleWindowFromHotkey() {
+  return window['go']['main']['App']['ToggleWindowFromHotkey']();
+}
+
+export function ToggleWindowFromTray() {
+  return window['go']['main']['App']['ToggleWindowFromTray']();
 }
 
 export function TransitionMemoStatus(arg1, arg2) {

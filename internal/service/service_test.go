@@ -255,3 +255,27 @@ func TestExportAndImportBackup(t *testing.T) {
 		t.Fatalf("expected memo %s restored after ImportJSON", created.MemoID)
 	}
 }
+
+func TestImportJSONNormalizesNilMemoSlices(t *testing.T) {
+	svc, _ := newTestService(t)
+	raw := []byte(`{
+  "schema_version": 1,
+  "categories": [{"category_id":"cat_work","category_name":"工作","category_icon":"code","category_color":"blue","default_todo_flag":true,"sort_order":1,"create_time":"2026-12-25 10:00:00"}],
+  "statuses": [
+    {"status_id":"st_todo","status_label":"待处理","status_color":"blue","terminal_flag":false,"sort_order":1},
+    {"status_id":"st_done","status_label":"已完成","status_color":"teal","terminal_flag":true,"sort_order":2}
+  ],
+  "memos": [{"memo_id":"m_imp","memo_content":"导入空字段","category_id":"cat_work","todo_flag":true,"status_id":"st_todo"}]
+}`)
+	imported, err := svc.ImportJSON(raw)
+	if err != nil {
+		t.Fatalf("ImportJSON failed: %v", err)
+	}
+	if len(imported.Memos) != 1 {
+		t.Fatalf("expected 1 memo, got %d", len(imported.Memos))
+	}
+	m := imported.Memos[0]
+	if m.Tags == nil || m.Subtasks == nil || m.Transitions == nil {
+		t.Fatalf("expected imported memo slices non-nil: tags=%#v subtasks=%#v transitions=%#v", m.Tags, m.Subtasks, m.Transitions)
+	}
+}

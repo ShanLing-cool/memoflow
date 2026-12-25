@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -25,6 +26,7 @@ type App struct {
 	tray          *winapi.Tray
 	iconBytes     []byte
 	startHidden   bool
+	windowMu      sync.Mutex
 	quitting      atomic.Bool
 	windowHidden  atomic.Bool
 	hotkeyWarning string
@@ -72,7 +74,7 @@ func (a *App) startup(ctx context.Context) {
 
 	// Start global hotkey manager
 	a.hotkeyMgr = winapi.NewHotkeyManager(func() {
-		a.ToggleWindowVisibility()
+		a.ToggleWindowFromHotkey()
 	})
 	if settings.HotkeyEnabledFlag {
 		a.registerInitialHotkey(&settings)
@@ -81,7 +83,7 @@ func (a *App) startup(ctx context.Context) {
 	// Start system tray
 	tray, trayErr := winapi.NewTray(appWindowTitle, a.iconBytes, settings.AutostartFlag, winapi.TrayCallbacks{
 		OnToggleWindow: func() {
-			a.ToggleWindowVisibility()
+			a.ToggleWindowFromTray()
 		},
 		OnQuickCapture: func() {
 			a.ShowAndFocusWindow()
@@ -125,12 +127,22 @@ func (a *App) registerInitialHotkey(settings *model.AppSettings) {
 	a.hotkeyWarning = fmt.Sprintf("快捷键 %s 当前被其他程序占用，请前往「分类与设置」更换组合键", preferred)
 }
 
+func shouldShowOnTrayToggle(windowHidden, minimized bool) bool {
+	return windowHidden || minimized
+}
+
+func shouldShowOnHotkeyToggle(windowHidden, minimized, foreground bool) bool {
+	return windowHidden || minimized || !foreground
+}
+
+func shouldHideOnClose(quitting, closeToTray, hasTray bool) bool {
+	return !quitting && closeToTray && hasTray
+}
+
 func (a *App) beforeClose(ctx context.Context) (prevent bool) {
-	if a.quitting.Load() {
-		return false
-	}
 	settings, err := a.svc.GetSettings()
-	if err == nil && settings.CloseToTrayFlag {
+	closeToTray := err == nil && settings.CloseToTrayFlag
+	if shouldHideOnClose(a.quitting.Load(), closeToTray, a.tray != nil) {
 		a.HideToTray()
 		return true
 	}
@@ -146,7 +158,7 @@ func (a *App) shutdown(ctx context.Context) {
 	}
 }
 
-func (a *App) ShowAndFocusWindow() {
+func (a *App) showAndFocusLocked() {
 	if a.ctx == nil {
 		return
 	}
@@ -158,7 +170,7 @@ func (a *App) ShowAndFocusWindow() {
 	wailsRuntime.WindowSetAlwaysOnTop(a.ctx, false)
 }
 
-func (a *App) HideToTray() {
+func (a *App) hideToTrayLocked() {
 	if a.ctx == nil {
 		return
 	}
@@ -166,15 +178,46 @@ func (a *App) HideToTray() {
 	wailsRuntime.WindowHide(a.ctx)
 }
 
-func (a *App) ToggleWindowVisibility() {
+func (a *App) ShowAndFocusWindow() {
+	a.windowMu.Lock()
+	defer a.windowMu.Unlock()
+	a.showAndFocusLocked()
+}
+
+func (a *App) HideToTray() {
+	a.windowMu.Lock()
+	defer a.windowMu.Unlock()
+	a.hideToTrayLocked()
+}
+
+func (a *App) ToggleWindowFromTray() {
+	a.windowMu.Lock()
+	defer a.windowMu.Unlock()
 	if a.ctx == nil {
 		return
 	}
-	if a.windowHidden.Load() || wailsRuntime.WindowIsMinimised(a.ctx) || !winapi.IsWindowTitleForeground(appWindowTitle) {
-		a.ShowAndFocusWindow()
+	if shouldShowOnTrayToggle(a.windowHidden.Load(), wailsRuntime.WindowIsMinimised(a.ctx)) {
+		a.showAndFocusLocked()
 		return
 	}
-	a.HideToTray()
+	a.hideToTrayLocked()
+}
+
+func (a *App) ToggleWindowFromHotkey() {
+	a.windowMu.Lock()
+	defer a.windowMu.Unlock()
+	if a.ctx == nil {
+		return
+	}
+	if shouldShowOnHotkeyToggle(
+		a.windowHidden.Load(),
+		wailsRuntime.WindowIsMinimised(a.ctx),
+		winapi.IsWindowTitleForeground(appWindowTitle),
+	) {
+		a.showAndFocusLocked()
+		return
+	}
+	a.hideToTrayLocked()
 }
 
 func (a *App) QuitApp() {

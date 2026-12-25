@@ -256,6 +256,17 @@ func readAndValidateData(path string) (model.AppData, error) {
 	if data.Memos == nil {
 		data.Memos = []model.Memo{}
 	}
+	for i := range data.Memos {
+		if data.Memos[i].Tags == nil {
+			data.Memos[i].Tags = []string{}
+		}
+		if data.Memos[i].Subtasks == nil {
+			data.Memos[i].Subtasks = []model.Subtask{}
+		}
+		if data.Memos[i].Transitions == nil {
+			data.Memos[i].Transitions = []model.TransitionLog{}
+		}
+	}
 	return data, nil
 }
 

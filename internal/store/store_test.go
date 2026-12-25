@@ -169,3 +169,43 @@ func TestStoreSettingsDefaults(t *testing.T) {
 		t.Fatalf("expected theme_mode system, got %q", settings.ThemeMode)
 	}
 }
+
+func TestStoreNormalizesNilMemoSlices(t *testing.T) {
+	dir := t.TempDir()
+	raw := `{
+  "schema_version": 1,
+  "categories": [{"category_id":"cat_work","category_name":"工作","category_icon":"code","category_color":"blue","default_todo_flag":true,"sort_order":1,"create_time":"2026-12-25 10:00:00"}],
+  "statuses": [
+    {"status_id":"st_todo","status_label":"待处理","status_color":"blue","terminal_flag":false,"sort_order":1},
+    {"status_id":"st_done","status_label":"已完成","status_color":"teal","terminal_flag":true,"sort_order":2}
+  ],
+  "memos": [{
+    "memo_id":"m_nil",
+    "memo_content":"测试空数组字段",
+    "category_id":"cat_work",
+    "todo_flag":true,
+    "status_id":"st_todo",
+    "tags": null,
+    "subtasks": null,
+    "transitions": null
+  }]
+}`
+	if err := os.WriteFile(filepath.Join(dir, "data.json"), []byte(raw), 0o600); err != nil {
+		t.Fatalf("write data.json failed: %v", err)
+	}
+	st, err := store.NewStore(dir)
+	if err != nil {
+		t.Fatalf("NewStore failed: %v", err)
+	}
+	data, err := st.LoadData()
+	if err != nil {
+		t.Fatalf("LoadData failed: %v", err)
+	}
+	if len(data.Memos) != 1 {
+		t.Fatalf("expected 1 memo, got %d", len(data.Memos))
+	}
+	m := data.Memos[0]
+	if m.Tags == nil || m.Subtasks == nil || m.Transitions == nil {
+		t.Fatalf("expected nil slices normalized to non-nil empty slices: tags=%#v subtasks=%#v transitions=%#v", m.Tags, m.Subtasks, m.Transitions)
+	}
+}

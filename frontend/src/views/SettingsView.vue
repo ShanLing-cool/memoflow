@@ -6,6 +6,7 @@ import IconSvg from '@/components/IconSvg.vue'
 import { ICON_GROUPS, searchIcons, type IconGroup } from '@/data/icons'
 import { COLOR_PALETTE, type Category, type StatusNode, type ThemeMode } from '@/types/memo'
 import { colorVar } from '@/utils/memoHelpers'
+import { captureHotkeyEvent } from '@/utils/hotkeyRecorder'
 
 const store = useMemoStore()
 
@@ -117,33 +118,42 @@ watch(
 function handleHotkeyKeydown(ev: KeyboardEvent) {
   ev.preventDefault()
   ev.stopPropagation()
-  const key = ev.key
-  if (['Control', 'Alt', 'Shift', 'Meta'].includes(key)) return
-
-  const parts: string[] = []
-  if (ev.ctrlKey) parts.push('Ctrl')
-  if (ev.altKey) parts.push('Alt')
-  if (ev.shiftKey) parts.push('Shift')
-  if (parts.length === 0) {
-    store.showToast('请至少按住 Ctrl、Alt 或 Shift 组合键', { tone: 'error' })
-    return
-  }
-
-  let mainKey = key
-  if (key === ' ') mainKey = 'Space'
-  else if (key.length === 1) mainKey = key.toUpperCase()
-  else if (/^F([1-9]|1[0-2])$/i.test(key)) mainKey = key.toUpperCase()
-  else if (key === 'Escape') {
+  const res = captureHotkeyEvent({
+    key: ev.key,
+    code: ev.code,
+    ctrlKey: ev.ctrlKey,
+    altKey: ev.altKey,
+    shiftKey: ev.shiftKey
+  })
+  if (res.action === 'cancel') {
     recordingHotkey.value = false
     return
   }
-
-  hotkeyDraft.value = [...parts, mainKey].join('+')
+  if (res.action === 'ignore') return
+  if (res.action === 'error') {
+    store.showToast(res.message, { tone: 'error' })
+    return
+  }
+  hotkeyDraft.value = res.hotkey
   recordingHotkey.value = false
 }
 
-async function saveHotkey() {
-  await store.updateHotkey(hotkeyDraft.value, hotkeyEnabled.value)
+async function applyHotkey() {
+  try {
+    await store.updateHotkey(hotkeyDraft.value, true)
+  } catch {
+    hotkeyDraft.value = store.settings.hotkey
+    hotkeyEnabled.value = store.settings.hotkey_enabled_flag
+  }
+}
+
+async function toggleHotkeyEnabled() {
+  try {
+    await store.updateHotkey(hotkeyDraft.value, hotkeyEnabled.value)
+  } catch {
+    hotkeyDraft.value = store.settings.hotkey
+    hotkeyEnabled.value = store.settings.hotkey_enabled_flag
+  }
 }
 </script>
 
@@ -385,13 +395,13 @@ async function saveHotkey() {
           <div class="flex items-center justify-between">
             <span class="font-semibold flex items-center gap-1.5"><Keyboard :size="14" /> 全局呼出快捷键</span>
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input type="checkbox" v-model="hotkeyEnabled" @change="saveHotkey" class="accent-[var(--primary)]" />
+              <input type="checkbox" v-model="hotkeyEnabled" @change="toggleHotkeyEnabled" class="accent-[var(--primary)]" />
               <span>启用</span>
             </label>
           </div>
           <div class="flex items-center gap-2">
             <input
-              :value="recordingHotkey ? '请直接按下组合键（如 Alt+Space）...' : hotkeyDraft"
+              :value="recordingHotkey ? '请直接按下组合键（按 Esc 取消）...' : hotkeyDraft"
               readonly
               @focus="recordingHotkey = true"
               @blur="recordingHotkey = false"
@@ -400,7 +410,7 @@ async function saveHotkey() {
               :class="recordingHotkey ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/20' : 'border-[var(--card-border)]'"
             />
             <button
-              @click="saveHotkey"
+              @click="applyHotkey"
               class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer"
             >
               应用

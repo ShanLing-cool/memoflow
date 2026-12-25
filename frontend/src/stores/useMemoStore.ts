@@ -1,5 +1,6 @@
 import { reactive, ref } from 'vue'
 import { backendApi, onRuntimeEvent } from '@/api/bridge'
+import { todayDateString } from '@/utils/memoHelpers'
 import type {
   AppData,
   AppSettings,
@@ -42,7 +43,8 @@ const loading = ref(false)
 const hotkeyWarning = ref('')
 const editingMemo = ref<Memo | null>(null)
 const historyMemo = ref<Memo | null>(null)
-const composerFocusTick = ref(0)
+const pendingComposerFocus = ref(false)
+const todayStr = ref(todayDateString())
 
 const toast = reactive<ToastState>({
   visible: false,
@@ -124,21 +126,40 @@ async function refreshAll() {
   hotkeyWarning.value = res.hotkey_warning || ''
 }
 
+function refreshToday() {
+  const cur = todayDateString()
+  if (todayStr.value !== cur) {
+    todayStr.value = cur
+  }
+}
+
+function consumeComposerFocus(): boolean {
+  if (!pendingComposerFocus.value) return false
+  pendingComposerFocus.value = false
+  return true
+}
+
 async function init() {
   loading.value = true
   try {
+    refreshToday()
     await refreshAll()
     if (!runtimeBound) {
       runtimeBound = true
       onRuntimeEvent('quick-capture', () => {
         activeView.value = 'stream'
-        composerFocusTick.value++
+        pendingComposerFocus.value = true
       })
       onRuntimeEvent('autostart-changed', (enabled: unknown) => {
         settings.autostart_flag = Boolean(enabled)
       })
       onRuntimeEvent('hotkey-warning', (msg: unknown) => {
         hotkeyWarning.value = String(msg || '')
+      })
+      window.setInterval(refreshToday, 60_000)
+      window.addEventListener('focus', refreshToday)
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') refreshToday()
       })
       if (window.matchMedia) {
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -443,7 +464,10 @@ export function useMemoStore() {
     hotkeyWarning,
     editingMemo,
     historyMemo,
-    composerFocusTick,
+    pendingComposerFocus,
+    consumeComposerFocus,
+    todayStr,
+    refreshToday,
     toast,
     init,
     refreshAll,

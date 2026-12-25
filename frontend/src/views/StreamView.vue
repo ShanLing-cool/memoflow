@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import {
   Inbox,
   CheckCircle2,
@@ -24,8 +24,7 @@ import {
   extractTagStats,
   filterActiveMemos,
   isMemoOverdue,
-  isStatusTerminal,
-  todayDateString
+  isStatusTerminal
 } from '@/utils/memoHelpers'
 import type { Memo } from '@/types/memo'
 import { openExternalURL } from '@/api/bridge'
@@ -70,18 +69,27 @@ watch(composerCatId, (newId) => {
   }
 })
 
+async function focusComposerIfPending() {
+  if (!store.consumeComposerFocus()) return
+  selectedFilter.value = 'all'
+  selectedTag.value = ''
+  selectedDate.value = ''
+  await nextTick()
+  composerRef.value?.focus()
+}
+
+onMounted(() => {
+  void focusComposerIfPending()
+})
+
 watch(
-  () => store.composerFocusTick.value,
-  async () => {
-    selectedFilter.value = 'all'
-    selectedTag.value = ''
-    selectedDate.value = ''
-    await nextTick()
-    composerRef.value?.focus()
+  () => store.pendingComposerFocus.value,
+  (pending) => {
+    if (pending) void focusComposerIfPending()
   }
 )
 
-const todayStr = computed(() => todayDateString())
+const todayStr = computed(() => store.todayStr.value)
 const liveMemos = computed(() => filterActiveMemos(store.data.memos))
 const archivedMemos = computed(() => store.data.memos.filter((m) => m.archived_flag && m.deleted === 0))
 const trashMemos = computed(() => store.data.memos.filter((m) => m.deleted === 1))

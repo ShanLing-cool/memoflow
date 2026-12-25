@@ -2,13 +2,14 @@ package main
 
 import (
 	"embed"
-	"log"
+	"fmt"
 	"os"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	"memoflow/internal/winapi"
 )
 
 //go:embed all:frontend/dist
@@ -30,7 +31,8 @@ func main() {
 	startHidden := hasMinimizedFlag(os.Args[1:])
 	app, err := NewApp(trayIconBytes, startHidden)
 	if err != nil {
-		log.Fatalf("初始化轻记 MemoFlow 失败: %v", err)
+		winapi.ShowErrorBox(appWindowTitle+" 启动失败", fmt.Sprintf("初始化本地数据失败：%v\n\n请检查数据目录 %%AppData%%\\MemoFlow 权限或备份文件。", err))
+		os.Exit(1)
 	}
 
 	err = wails.Run(&options.App{
@@ -63,6 +65,7 @@ func main() {
 		},
 	})
 	if err != nil {
-		log.Fatalf("运行轻记 MemoFlow 失败: %v", err)
+		winapi.ShowErrorBox(appWindowTitle+" 运行失败", fmt.Sprintf("启动窗口失败：%v", err))
+		os.Exit(1)
 	}
 }

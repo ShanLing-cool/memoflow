@@ -33,6 +33,7 @@ Unicode true
 ## Include the wails tools
 ####
 !define REQUEST_EXECUTION_LEVEL "user"
+!define WAILS_INSTALL_SCOPE "user"
 !include "wails_tools.nsh"
 
 # The version information for this two must consist of 4 parts
@@ -85,6 +86,11 @@ FunctionEnd
 Section
     !insertmacro wails.setShellContext
 
+    ; Close any running MemoFlow instance cleanly before installing/upgrading
+    nsExec::ExecToStack 'taskkill /F /IM "${PRODUCT_EXECUTABLE}"'
+    Pop $0
+    Pop $1
+
     !insertmacro wails.webview2runtime
 
     SetOutPath $INSTDIR
@@ -103,9 +109,21 @@ SectionEnd
 Section "uninstall"
     !insertmacro wails.setShellContext
 
-    RMDir /r "$AppData\${PRODUCT_EXECUTABLE}" # Remove the WebView2 DataPath
+    ; Close any running MemoFlow instance before removing files
+    nsExec::ExecToStack 'taskkill /F /IM "${PRODUCT_EXECUTABLE}"'
+    Pop $0
+    Pop $1
 
-    RMDir /r $INSTDIR
+    ; Remove per-user autostart registry entry if enabled
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "MemoFlow"
+
+    ; Remove WebView2 cache only (preserve $AppData\MemoFlow user memos & backups)
+    RMDir /r "$AppData\${PRODUCT_EXECUTABLE}"
+
+    ; Remove only MemoFlow-owned files (never RMDir /r arbitrary $INSTDIR)
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    Delete "$INSTDIR\uninstall.exe"
+    RMDir "$INSTDIR"
 
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"

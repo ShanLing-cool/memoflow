@@ -29,9 +29,9 @@ const store = useMemoStore()
         {{ store.historyMemo.value.memo_content || '（仅包含子任务）' }}
       </div>
 
-      <div v-if="store.historyMemo.value.transitions.length" class="relative border-l-2 border-[var(--border)] pl-4 space-y-3">
+      <div v-if="(store.historyMemo.value.transitions || []).length" class="relative border-l-2 border-[var(--border)] pl-4 space-y-3">
         <div
-          v-for="(log, idx) in store.historyMemo.value.transitions"
+          v-for="(log, idx) in (store.historyMemo.value.transitions || [])"
           :key="idx"
           class="relative text-xs"
         >

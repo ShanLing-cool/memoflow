@@ -66,12 +66,13 @@ var (
 	procFindWindowW        = user32.NewProc("FindWindowW")
 	procIsWindowVisible    = user32.NewProc("IsWindowVisible")
 	procGetCursorPos       = user32.NewProc("GetCursorPos")
-	procLoadImageW         = user32.NewProc("LoadImageW")
-	procLoadIconW          = user32.NewProc("LoadIconW")
-	procDestroyIcon        = user32.NewProc("DestroyIcon")
-	procGetModuleHandleW   = kernel32.NewProc("GetModuleHandleW")
-	activeTrayMu           sync.RWMutex
-	activeTrayInstance     *Tray
+	procLoadImageW            = user32.NewProc("LoadImageW")
+	procLoadIconW             = user32.NewProc("LoadIconW")
+	procDestroyIcon           = user32.NewProc("DestroyIcon")
+	procRegisterWindowMsgW    = user32.NewProc("RegisterWindowMessageW")
+	procGetModuleHandleW      = kernel32.NewProc("GetModuleHandleW")
+	activeTrayMu              sync.RWMutex
+	activeTrayInstance        *Tray
 )
 
 type wndClassExW struct {
@@ -119,14 +120,15 @@ type TrayCallbacks struct {
 }
 
 type Tray struct {
-	hwnd             uintptr
-	hIcon            uintptr
-	iconTempPath     string
-	nid              notifyIconDataW
-	callbacks        TrayCallbacks
-	autostartChecked atomic.Bool
-	closed           atomic.Bool
-	doneCh           chan struct{}
+	hwnd              uintptr
+	hIcon             uintptr
+	iconTempPath      string
+	nid               notifyIconDataW
+	taskbarCreatedMsg uint32
+	callbacks         TrayCallbacks
+	autostartChecked  atomic.Bool
+	closed            atomic.Bool
+	doneCh            chan struct{}
 }
 
 func NewTray(tooltip string, iconBytes []byte, autostart bool, callbacks TrayCallbacks) (*Tray, error) {
@@ -214,6 +216,9 @@ func (t *Tray) run(tooltip string, iconBytes []byte, readyCh chan<- error) {
 	}
 	t.hwnd = hwnd
 	t.hIcon = t.loadIcon(iconBytes)
+	tbName, _ := windows.UTF16PtrFromString("TaskbarCreated")
+	tbMsg, _, _ := procRegisterWindowMsgW.Call(uintptr(unsafe.Pointer(tbName)))
+	t.taskbarCreatedMsg = uint32(tbMsg)
 
 	t.nid = notifyIconDataW{
 		CbSize:           uint32(unsafe.Sizeof(notifyIconDataW{})),
@@ -228,6 +233,10 @@ func (t *Tray) run(tooltip string, iconBytes []byte, readyCh chan<- error) {
 
 	r1, _, notifyErr := procShellNotifyIconW.Call(nimAdd, uintptr(unsafe.Pointer(&t.nid)))
 	if r1 == 0 {
+		if t.hIcon != 0 && t.iconTempPath != "" {
+			_, _, _ = procDestroyIcon.Call(t.hIcon)
+			_ = os.Remove(t.iconTempPath)
+		}
 		_, _, _ = procDestroyWindow.Call(hwnd)
 		readyCh <- fmt.Errorf("添加系统托盘图标失败: %v", notifyErr)
 		return
@@ -290,6 +299,8 @@ func (t *Tray) showContextMenu() {
 		t.hwnd,
 		0,
 	)
+	// Per Microsoft Q135788: post WM_NULL so dismissing menu by clicking outside works reliably.
+	_, _, _ = procPostMessageW.Call(t.hwnd, 0, 0, 0)
 }
 
 func trayWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
@@ -297,13 +308,18 @@ func trayWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 	t := activeTrayInstance
 	activeTrayMu.RUnlock()
 
+	if t != nil && t.taskbarCreatedMsg != 0 && msg == t.taskbarCreatedMsg {
+		_, _, _ = procShellNotifyIconW.Call(nimAdd, uintptr(unsafe.Pointer(&t.nid)))
+		return 0
+	}
+
 	switch msg {
 	case wmTrayCallback:
 		if t == nil {
 			break
 		}
 		switch uint32(lParam) {
-		case wmLButtonUp, wmLButtonDblClk:
+		case wmLButtonUp:
 			if t.callbacks.OnToggleWindow != nil {
 				go t.callbacks.OnToggleWindow()
 			}

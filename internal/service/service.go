@@ -837,6 +837,17 @@ func (s *Service) ImportJSON(raw []byte) (model.AppData, error) {
 	if incoming.Memos == nil {
 		incoming.Memos = []model.Memo{}
 	}
+	for i := range incoming.Memos {
+		if incoming.Memos[i].Tags == nil {
+			incoming.Memos[i].Tags = []string{}
+		}
+		if incoming.Memos[i].Subtasks == nil {
+			incoming.Memos[i].Subtasks = []model.Subtask{}
+		}
+		if incoming.Memos[i].Transitions == nil {
+			incoming.Memos[i].Transitions = []model.TransitionLog{}
+		}
+	}
 	if err := s.store.SaveData(incoming); err != nil {
 		return model.AppData{}, err
 	}

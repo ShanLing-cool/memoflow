@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ChevronLeft, ChevronRight, AlertCircle, Pencil } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, AlertCircle, Pencil, History } from 'lucide-vue-next'
 import { useMemoStore } from '@/stores/useMemoStore'
 import IconSvg from '@/components/IconSvg.vue'
 import {
@@ -22,9 +22,9 @@ const store = useMemoStore()
 
 const timeMode = ref<'week' | 'month' | 'axis'>('week')
 const basis = ref<TimeBasis>('due')
-const todayStr = ref(todayDateString())
-const anchorDate = ref(todayStr.value)
-const selectedMonthDay = ref(todayStr.value)
+const todayStr = computed(() => store.todayStr.value)
+const anchorDate = ref(todayDateString())
+const selectedMonthDay = ref(todayDateString())
 const showUnscheduled = ref(false)
 
 const anchorObj = computed(() => parseDateStr(anchorDate.value))
@@ -57,9 +57,9 @@ function stepPeriod(dir: -1 | 1) {
 }
 
 function goToday() {
-  todayStr.value = todayDateString()
-  anchorDate.value = todayStr.value
-  selectedMonthDay.value = todayStr.value
+  store.refreshToday()
+  anchorDate.value = store.todayStr.value
+  selectedMonthDay.value = store.todayStr.value
 }
 
 function isDone(memo: Memo): boolean {
@@ -256,7 +256,12 @@ function isDone(memo: Memo): boolean {
             <div
               v-for="it in cell.items.slice(0, 2)"
               :key="it.memo_id"
-              class="w-full truncate text-xs px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)] flex items-center gap-1"
+              class="w-full truncate text-xs px-1.5 py-0.5 rounded bg-[var(--card)] border flex items-center gap-1"
+              :class="
+                isMemoOverdue(it, store.data.statuses, todayStr)
+                  ? 'border-[var(--error)] text-[var(--error)]'
+                  : 'border-[var(--card-border)]'
+              "
             >
               <span
                 class="w-1.5 h-1.5 rounded-full shrink-0"
@@ -288,10 +293,23 @@ function isDone(memo: Memo): boolean {
                 :style="{ backgroundColor: colorVar(store.getCategory(item.category_id)?.category_color || 'blue') }"
               ></span>
               <span class="truncate" :class="isDone(item) ? 'line-through text-[var(--muted-foreground)]' : ''">
+                <AlertCircle
+                  v-if="isMemoOverdue(item, store.data.statuses, todayStr)"
+                  :size="12"
+                  class="inline text-[var(--error)] mr-1"
+                />
                 {{ item.memo_content || '（含子任务）' }}
               </span>
             </div>
             <div class="flex items-center gap-2">
+              <button
+                v-if="(item.transitions || []).length"
+                @click="store.historyMemo.value = item"
+                title="查看流转日志"
+                class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+              >
+                <History :size="13" />
+              </button>
               <button
                 v-if="item.todo_flag"
                 @click="store.transitionStatus(item.memo_id)"
@@ -338,12 +356,26 @@ function isDone(memo: Memo): boolean {
                     {{ store.getCategory(item.category_id)!.category_name }}
                   </span>
                   <span>记录于 {{ item.create_time.slice(11, 16) }}</span>
+                  <span
+                    v-if="isMemoOverdue(item, store.data.statuses, todayStr)"
+                    class="inline-flex items-center gap-0.5 text-[var(--error)] font-medium"
+                  >
+                    <AlertCircle :size="11" /> 已逾期
+                  </span>
                 </div>
                 <div class="text-sm text-[var(--foreground)]" :class="isDone(item) ? 'line-through opacity-60' : ''">
                   {{ item.memo_content || '（含子任务）' }}
                 </div>
               </div>
               <div class="flex items-center gap-2">
+                <button
+                  v-if="(item.transitions || []).length"
+                  @click="store.historyMemo.value = item"
+                  title="查看流转日志"
+                  class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                >
+                  <History :size="13" />
+                </button>
                 <button
                   v-if="item.todo_flag"
                   @click="store.transitionStatus(item.memo_id)"
